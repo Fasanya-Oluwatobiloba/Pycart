@@ -1,98 +1,148 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
-
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
+import { useState } from 'react';
+import { View, Text, ScrollView, Image, FlatList, RefreshControl } from 'react-native';
 import { Link } from 'expo-router';
+import { Search, Filter, ChevronRight, ShoppingCart } from 'lucide-react-native';
+import { Button } from '@/components/ui/Button';
+import { Input } from '@/components/ui/Input';
+import { ProductCard } from '@/components/product/ProductCard';
+import { CategoryGrid } from '@/components/marketing/CategoryGrid';
+import { HeroBanner } from '@/components/marketing/HeroBanner';
+import { FeaturedProducts } from '@/components/marketing/FeaturedProducts';
+import { products, categories } from '@/lib/constants/products';
+import { useCart } from '@/lib/providers/CartProvider';
+import { ScreenWrapper } from '@/components/layout/ScreenWrapper';
 
 export default function HomeScreen() {
-  return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
-            />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
+  const [refreshing, setRefreshing] = useState(false);
+  const [selectedCategory, setSelectedCategory] = useState('All');
+  const [searchQuery, setSearchQuery] = useState('');
+  const { items } = useCart();
 
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+  const onRefresh = () => {
+    setRefreshing(true);
+    setTimeout(() => setRefreshing(false), 1000);
+  };
+
+  const filteredProducts = products.filter(product => {
+    const matchesCategory = selectedCategory === 'All' || product.category === selectedCategory;
+    const matchesSearch = searchQuery === '' || 
+      product.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      product.description.toLowerCase().includes(searchQuery.toLowerCase());
+    return matchesCategory && matchesSearch;
+  });
+
+  return (
+    <ScreenWrapper>
+      <ScrollView 
+        className="flex-1 bg-dark-900"
+        refreshControl={
+          <RefreshControl 
+            refreshing={refreshing} 
+            onRefresh={onRefresh}
+            tintColor="#8b5cf6"
+          />
+        }
+      >
+        {/* Header */}
+        <View className="pt-12 px-6 pb-4">
+          <View className="flex-row justify-between items-center mb-4">
+            <View>
+              <Text className="text-3xl font-bold text-white">Hello 👋</Text>
+              <Text className="text-gray-400">Welcome to Picart</Text>
+            </View>
+            <Link href="/(tabs)/Cart" asChild>
+              <Button variant="ghost" className="relative" title={''}>
+                <View className="absolute -top-1 -right-1 bg-danger rounded-full w-5 h-5 items-center justify-center">
+                  <Text className="text-white text-xs font-bold">{items.length}</Text>
+                </View>
+                <ShoppingCart size={24} color="#64748b" />
+              </Button>
+            </Link>
+          </View>
+
+          {/* Search Bar */}
+          <View className="mb-6">
+            <Input
+              placeholder="Search products..."
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              leftIcon={<Search size={20} color="#64748b" />}
+              rightIcon={
+                <Button variant="ghost" size="sm" title={''}>
+                  <Filter size={20} color="#64748b" />
+                </Button>
+              }
+            />
+          </View>
+        </View>
+
+        {/* Hero Banner */}
+        <View className="mb-8 px-6">
+          <HeroBanner />
+        </View>
+
+        {/* Categories */}
+        <View className="mb-8">
+          <View className="flex-row justify-between items-center px-6 mb-4">
+            <Text className="text-xl font-bold text-white">Categories</Text>
+            <Link href="/product/category" asChild>
+              <Button variant="ghost" title="See All" rightIcon={<ChevronRight size={16} color="#64748b" />} />
+            </Link>
+          </View>
+          <CategoryGrid categories={categories} />
+        </View>
+
+        {/* Featured Products */}
+        <View className="mb-8">
+          <View className="flex-row justify-between items-center px-6 mb-4">
+            <Text className="text-xl font-bold text-white">Featured Products</Text>
+            <Link href="/product/category" asChild>
+              <Button variant="ghost" title="See All" rightIcon={<ChevronRight size={16} color="#64748b" />} />
+            </Link>
+          </View>
+          <FeaturedProducts products={products.filter(p => p.featured)} />
+        </View>
+
+        {/* Category Filter */}
+        <View className="mb-6">
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} className="px-6">
+            {['All', ...categories.map(c => c.name)].map((category) => (
+              <Button
+                key={category}
+                title={category}
+                variant={selectedCategory === category ? 'primary' : 'outline'}
+                size="sm"
+                className={`mr-3 ${selectedCategory === category ? '' : 'border-dark-600'}`}
+                onPress={() => setSelectedCategory(category)}
+              />
+            ))}
+          </ScrollView>
+        </View>
+
+        {/* Products Grid */}
+        <View className="px-6 pb-8">
+          <View className="flex-row justify-between items-center mb-4">
+            <Text className="text-xl font-bold text-white">
+              {selectedCategory === 'All' ? 'All Products' : selectedCategory}
+            </Text>
+            <Text className="text-gray-400">{filteredProducts.length} items</Text>
+          </View>
+
+          <FlatList
+            data={filteredProducts}
+            renderItem={({ item }) => (
+              <View className="w-1/2 p-2">
+                <ProductCard product={item} />
+              </View>
+            )}
+            keyExtractor={(item) => item.id}
+            numColumns={2}
+            scrollEnabled={false}
+            contentContainerStyle={{ paddingBottom: 100 }}
+            columnWrapperStyle={{ justifyContent: 'space-between' }}
+          />
+        </View>
+      </ScrollView>
+    </ScreenWrapper>
   );
 }
-
-const styles = StyleSheet.create({
-  titleContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  stepContainer: {
-    gap: 8,
-    marginBottom: 8,
-  },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
-  },
-});
